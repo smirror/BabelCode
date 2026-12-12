@@ -33,6 +33,28 @@ RustのOption/ResultやKotlinのnullable型と比較すると、タグ付きの�
 
 失敗伝播の?は関数の既知のOption/Result戻り型を必要とし、診断を捕捉しない。すべての異常を値に変えるのではなく、回復可能な失敗と処理系が検出する誤りを分ける設計である。
 
+## 不在、回復可能な失敗、処理系の診断
+
+nullを廃止したという説明だけでは、この設計の目的は伝わらない。何が起きたときに、呼び出し側がどのような処理を選べるのかを分類すると理解しやすい。
+
+| 状況 | 表現 | 呼び出し側の扱い |
+| --- | --- | --- |
+| 値を返す必要のない正常終了 | Unit | 結果を利用しない |
+| 対象が存在しない | Option / None | 存在する場合としない場合を分岐 |
+| 入力を解釈できない | Result.Err | 再入力、代替処理、失敗伝播 |
+| 誤った型、算術overflow等 | 診断 | 誤りとして報告 |
+| return等で式の位置から正常に値が返らない | Never | 型検査における到達性の表現 |
+
+NeverはUnitの別名ではない。Unitを返す式は正常終了して値を一つ返すが、Neverは正常な結果が存在しないことを型で表す。
+
+例えば数値入力では、型を誤って利用したケースと外部から渡された文字列を解析できなかったケースを分離する必要がある。前者をすべてResultへ変換するとプログラムの誤りが通常の分岐に紛れ、後者をすべて診断にすると回復処理が書けない。
+
+Joe Duffyの[The Error Model](https://joeduffyblog.com/2016/02/07/the-error-model/)はMidoriでバグと回復可能な失敗を分けた設計を説明する。Monkeyと同じエラー機構を採用した言語ではないが、何を回復可能とするかという比較には有用である。RustのOption/Resultに似たデータ型を採用した理由を説明する際も、名前や構文よりこの境界を中心にしたい。
+
+さらに、失敗伝播は実行済みの副作用を取り消さない。ここでいうResultはトランザクションではない。関数の境界、早期return、未処理の診断の伝播をそれぞれ検証する必要がある。
+
+補足：[言語仕様](https://github.com/smirror/monkey-go/blob/ba32d72bc7c682f5d355b73547acae279cac489c/docs/reference/language-spec.md)、[型検査](https://github.com/smirror/monkey-go/blob/ba32d72bc7c682f5d355b73547acae279cac489c/docs/reference/type-checking.md)。
+
 ## 参照資料
 
 - [Go言語でつくるインタプリタ](https://www.ohmsha.co.jp/book/9784873118222.html)（出発点）
