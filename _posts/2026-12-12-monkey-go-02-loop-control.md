@@ -35,6 +35,37 @@ continueはforなら次の要素、whileなら条件の再評価へ進む。関�
 
 入れ子のbreak・continue、外側へのラベル指定、存在しないラベル、関数境界、不正なマクロ展開をテストする。単純なループ脱出だけでなく、処理の中断がどこまで伝わるかを仕様化することが重要になる。
 
+## 制御の伝播を表として考える
+
+評価器にbreakを追加する際、各構文が中断を受け取った場合の振る舞いを決める必要がある。
+
+| 評価結果 | 本体のブロック | 対象のループ | 対象外のループ |
+| --- | --- | --- | --- |
+| 通常値 | 次の文へ進む | 次の反復へ | 通常処理 |
+| break | 残りの文を評価しない | 終了する | 外へ伝播 |
+| continue | 残りの文を評価しない | 次の反復へ | 外へ伝播 |
+| return・診断 | 外へ伝播 | 外へ伝播 | 外へ伝播 |
+
+例えば、次のcontinueは内側のループでは消費されない。
+
+~~~text
+let mut visits = 0;
+outer: for i in range(3) {
+    for j in range(5) {
+        if j == 2 { continue outer; }
+        visits += 1;
+    }
+}
+visits; // 6
+~~~
+
+現行評価器のevalLoopBodyはloopControlが対象のラベルと一致するかを判定する。一致しないときは制御信号をそのまま返す。一致するときはbreakなら終了、continueなら反復を継続する。ラベルは字句的に解決された同一性で扱い、同名のマクロ導入ラベルが呼び出し側を誤って捕捉しないようにする。
+
+Java Language Specificationの正常終了・非正常終了の区別も、この処理を説明する比較材料になる。ただしJavaの例外まで同じ契約を採用したという話ではない。バイトコードVMでは、この信号を逐一オブジェクトとして返す代わりに、解決済みループIDからジャンプ先と解放する状態を決められる。MonkeyのVMに全面対応済みという意味ではなく、[Issue #215](https://github.com/smirror/monkey-go/issues/215) の設計課題である。
+
+比較資料：[JLS §15.6 Normal and Abrupt Completion](https://docs.oracle.com/javase/specs/jls/se21/html/jls-15.html#jls-15.6)。
+補足実装：[loops.go](https://github.com/smirror/monkey-go/blob/ba32d72bc7c682f5d355b73547acae279cac489c/src/evaluator/loops.go)。
+
 ## 参照資料
 
 - [Go言語でつくるインタプリタ](https://www.ohmsha.co.jp/book/9784873118222.html)（出発点）
