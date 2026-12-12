@@ -30,6 +30,20 @@ Ref[T]は通常の値更新と異なる共有可変Cellを表現する。Refを�
 
 配列、Struct、HashMap、Matrixを混在させた更新、変更前の別名、失敗時の更新確定、Refの共有を検証対象とする。
 
+## 値の独立性は物理コピーの回数では測れない
+
+配列全体を毎回複製する実装と、変更された経路だけを複製する実装は、観測可能な結果が等しければどちらも値セマンティクスを満たし得る。違いは割当、保持されるメモリ、アクセスコストである。
+
+たとえば二次元のデータのうち一行だけを更新するなら、変更していない行を共有できる。外側の構造まで共有したまま上書きすると別の値にも更新が伝わるため、変更する経路のコピーが必要になる。可変の共有状態を扱うRefは例外を隠す仕組みではなく、共有を明示するための別の抽象化である。
+
+ここでSwiftとの比較が役に立つ。Swiftの値型と参照型の区別は、独立した値を提供することと、内部実装でストレージを共有できることが別の問題であると示している。Monkeyの現在の実装がSwiftと同じ所有権管理やCopy-on-Writeを採用していると断定してはいけない。
+
+性能評価では、少なくとも構築直後の割当量、更新時の割当量、更新前後を同時に保持した場合の使用メモリを分けるべきである。短いsliceを保持すると巨大な元配列が残り続ける実装もあり、処理時間だけでは設計の良否を決められない。割当回数の減少は、そのままピークRSSの減少を意味しない。
+
+実装の格納方式を変更する候補は [Issue #272](https://github.com/smirror/monkey-go/issues/272) で、Array/Matrix/Tensorの内部基盤に関する課題は [#373](https://github.com/smirror/monkey-go/issues/373) で追跡する。本記事では未採用の最適化を実績として扱わず、同じプログラムを変更前後で実行して値と副作用が一致することを先に求める。
+
+補足：[value-updates.md](https://github.com/smirror/monkey-go/blob/ba32d72bc7c682f5d355b73547acae279cac489c/docs/reference/value-updates.md)、[dense-tensor.md](https://github.com/smirror/monkey-go/blob/ba32d72bc7c682f5d355b73547acae279cac489c/docs/reference/dense-tensor.md)。
+
 ## 参照資料
 
 - [Go言語でつくるインタプリタ](https://www.ohmsha.co.jp/book/9784873118222.html)（出発点）
