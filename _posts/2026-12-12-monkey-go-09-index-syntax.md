@@ -28,6 +28,29 @@ monkey-goではコンマ区切りの添字を選び、連続する括弧は拒�
 
 Matrix/Tensorはshape、stride、offsetを用いて論理座標から背後のバッファを参照する。転置ではストレージを共有できる。非連続なビューのreshapeでは実体化が必要な場合がある。記法を揃えることと、内部表現まで統一することは別の判断である。
 
+## 座標と格納位置の区別
+
+矩形の2行3列を一次元バッファで保持する場合、行優先の格納順では座標(i, j)のoffsetは i * 3 + j になる。転置後に同じバッファを使いたいなら、shapeとstrideを変更すればよい。
+
+| ビュー | shape | stride |
+| --- | --- | --- |
+| 元の行列 | [2, 3] | [3, 1] |
+| 転置 | [3, 2] | [1, 3] |
+
+一般には開始offsetに各座標とstrideの積を加える。shapeは論理上の各次元の長さ、strideは座標を一つ進めた際の格納位置の差である。ネストした可変長Arrayには行ごとに長さが異なるため、この単一の矩形計算をそのまま適用できない。
+
+さらにbroadcastでは、同じ格納位置を複数の論理座標が指し得る。strideを0にする表現は効率的だが、片方の座標の更新がもう片方へ伝わっては値セマンティクスを壊す。Monkeyでは変更される論理値の独立性を保つため、必要に応じて実体化する。
+
+~~~text
+let m = [1,2,3;4,5,6];
+let t: Tensor[i64] = m.transpose().toTensor();
+t.shape(); // [3, 2]
+~~~
+
+添字の記法を統一する価値は、値の格納表現を一種類にすることとは異なる。配列の連続添字を禁止する決定、値読み取りのNone、書き込みの診断、複数座標の評価順をそれぞれ検証する。複数軸のbracket sliceやstep指定は現時点の確定仕様ではない。
+
+補足：[dense-tensor.md](https://github.com/smirror/monkey-go/blob/ba32d72bc7c682f5d355b73547acae279cac489c/docs/reference/dense-tensor.md)、[value-updates.md](https://github.com/smirror/monkey-go/blob/ba32d72bc7c682f5d355b73547acae279cac489c/docs/reference/value-updates.md)。
+
 ## 参照資料
 
 - [Go言語でつくるインタプリタ](https://www.ohmsha.co.jp/book/9784873118222.html)（出発点）
