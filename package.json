@@ -14,7 +14,7 @@
     "test": "deno task test"
   },
   "dependencies": {
-    "astro": "7.4.14"
+    "astro": "7.5.1"
   },
   "packageManager": "pnpm@12.23.0"
 }
