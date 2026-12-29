@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, symlinkSync, renameSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -20,5 +20,16 @@ test('only explicitly registered, hash-matching generated HTML is published', ()
     assert.equal(verifyArtifacts(root), 1);
     writeFileSync(file, html + 'changed');
     assert.throws(() => verifyArtifacts(root), /Hash mismatch/);
+    writeFileSync(file, html);
+    const target = join(root, 'outside.html');
+    renameSync(file, target);
+    symlinkSync(target, file);
+    assert.throws(() => verifyArtifacts(root), /ELOOP|Symlink|Artifact replaced/);
+    rmSync(file);
+    renameSync(target, file);
+    const library = join(root, 'public/library');
+    renameSync(library, join(root, 'outside'));
+    symlinkSync(join(root, 'outside'), library, 'dir');
+    assert.throws(() => verifyArtifacts(root), /Symlink/);
   } finally { rmSync(root, {recursive:true,force:true}); }
 });
