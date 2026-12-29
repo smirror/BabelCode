@@ -6,3 +6,9 @@ node_modules/
 .env.*
 !.env.example
 deno.lock
+
+# Pi: share project settings and model definitions only.
+**/.pi/*
+!**/.pi/settings.json
+!**/.pi/models.json
+**/.pi/*/
