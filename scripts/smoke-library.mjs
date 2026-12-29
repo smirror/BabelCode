@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 
@@ -6,11 +6,12 @@ const manifest = 'content/library.json';
 const artifact = 'public/library/memex/__ci_fixture.html';
 const original = readFileSync(manifest);
 const entries = JSON.parse(original);
-if (existsSync(artifact) || entries.some(e => e.path === 'library/memex/__ci_fixture.html')) throw new Error('Reserved CI fixture path already exists');
+if (entries.some(e => e.path === 'library/memex/__ci_fixture.html')) throw new Error('Reserved CI fixture path already exists');
 const bytes = Buffer.from('<!doctype html><html lang="ja"><meta charset="utf-8"><title>CI fixture</title><body><math><mi>x</mi></math><script>document.title="CI fixture"</script></body></html>\n');
 mkdirSync('public/library/memex', { recursive: true });
+// Claim the fixture atomically. A failed claim must never run cleanup.
+writeFileSync(artifact, bytes, { flag: 'wx' });
 try {
-  writeFileSync(artifact, bytes);
   writeFileSync(manifest, JSON.stringify([...entries, {
     title: 'CI fixture (not published)', description: 'Synthetic self-contained HTML test.',
     path: 'library/memex/__ci_fixture.html', format: 'html',
