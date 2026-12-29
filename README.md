@@ -55,3 +55,17 @@ The Pages deployment job runs only on master / manual dispatch on master, never 
 Keep pnpm-lock.yaml committed. Deno uses the pnpm-installed node_modules in manual mode; pnpm is the sole dependency resolver, so no deno.lock or package-lock.json is used. CI uses pnpm install --frozen-lockfile and executes tests and Astro explicitly with Deno. Dependabot checks pnpm dependencies using its npm ecosystem and GitHub Actions. Review dependency updates and the static build before merging.
 
 All newly resolved direct and transitive dependencies must have been published at least 72 hours ago. The pnpm workspace enforces the age strictly, including rejecting missing registry timestamps; no exceptions are configured. Dependabot version-update PRs also have a three-day cooldown (security PRs can still be opened immediately, but must pass the same dependency-age policy before adoption). Do not bypass the age policy or regenerate the lockfile during normal CI.
+
+### Publication checks
+
+On PRs, master pushes, manual runs and weekly rebuilds, Astro Pages verifies
+the pinned Gitleaks binary and scans the checkout and generated site with
+redacted output. CI disables dependency installation scripts, runs
+`pnpm audit signatures` and blocks moderate or higher advisories with
+`pnpm audit --audit-level moderate`. Registry failures also block publication.
+Weekly runs neither upload nor deploy a Pages artifact.
+
+After building, run `deno run --allow-read=dist scripts/check-pages.mjs`.
+The check rejects links, hidden entries, node_modules and unlisted file types
+(including source maps). Review new public formats in scripts/check-pages.mjs
+before adding them. The library manifest and hash checks still apply separately.
